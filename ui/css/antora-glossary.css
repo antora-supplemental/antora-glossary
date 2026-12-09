@@ -8,7 +8,8 @@
   padding: 0;
 }
 
-.glossary-section-box {
+.glossary-app a.glossary-section-box,
+.doc .glossary-app a.glossary-section-box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,27 +28,32 @@
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.glossary-section-box:hover {
+.glossary-app a.glossary-section-box:hover,
+.doc .glossary-app a.glossary-section-box:hover {
   background: var(--cs-hover, var(--cs-accent-soft, transparent));
   border-color: color-mix(in srgb, var(--cs-border, var(--valentus-border, currentColor)) 78%, transparent);
   color: var(--cs-ink, var(--valentus-ink, inherit));
   text-decoration: none;
 }
 
-.glossary-section-box:focus-visible {
+.glossary-app a.glossary-section-box:focus-visible,
+.doc .glossary-app a.glossary-section-box:focus-visible {
   outline: 2px solid var(--cs-accent, var(--valentus-accent, currentColor));
   outline-offset: 2px;
 }
 
-.glossary-section-box.is-active,
-.glossary-section-box[aria-current="page"] {
+.glossary-app a.glossary-section-box.is-active,
+.doc .glossary-app a.glossary-section-box.is-active,
+.glossary-app a.glossary-section-box[aria-current="page"],
+.doc .glossary-app a.glossary-section-box[aria-current="page"] {
   background: var(--cs-accent-soft, var(--cs-hover, transparent));
   border-color: var(--cs-accent, var(--valentus-accent, currentColor));
   color: var(--cs-ink, var(--valentus-ink, inherit));
   font-weight: 700;
 }
 
-.glossary-section-box.is-parent-active {
+.glossary-app a.glossary-section-box.is-parent-active,
+.doc .glossary-app a.glossary-section-box.is-parent-active {
   background: var(--cs-accent-soft, var(--cs-hover, transparent));
   border-color: color-mix(in srgb, var(--cs-accent, var(--valentus-accent, currentColor)) 65%, transparent);
   color: var(--cs-ink, var(--valentus-ink, inherit));

@@ -185,10 +185,10 @@ test('render helpers emit horizontal section bar, lazy targets, and term breadcr
   assert.match(termHtml, /class="glossary-back-link"[\s\S]*Back to <span class="glossary-back-label">E<\/span>/)
 
   const crumbHtml = injectTermBreadcrumbs(
-    '<ul><li class="valentus-breadcrumb-trail"><a href="../../nomenclature/">Nomenclature</a></li><li class="valentus-breadcrumb-sep">/</li><li class="valentus-breadcrumb-trail valentus-breadcrumb-trail--current"><span>entity</span></li></ul>',
+    '<nav class="breadcrumbs"><ul><li class="valentus-breadcrumb-home"><a href="../">Home</a></li><li class="valentus-breadcrumb-trail"><a href="../../nomenclature/">Nomenclature</a></li><li class="valentus-breadcrumb-sep">/</li><li class="valentus-breadcrumb-trail valentus-breadcrumb-trail--current"><span>entity</span></li></ul></nav>',
     { pageUrl: '/home/glossary/entity/', glossaryUrl: '/home/glossary/', section: sections[1] }
   )
-  assert.match(crumbHtml, /href="\.\.\/">Glossary<\/a>/)
+  assert.match(crumbHtml, /<li class="valentus-breadcrumb-trail" data-glossary-crumb="1"><a class="valentus-breadcrumb-trail-link" href="\.\.\/">Glossary<\/a>/)
   assert.match(crumbHtml, /href="\.\.\/letters\/e\/">E<\/a>/)
 })
 

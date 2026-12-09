@@ -1,6 +1,6 @@
 {
     "name":  "@antora-supplemental/glossary",
-    "version":  "0.2.0",
+    "version":  "0.2.1",
     "description":  "Antora glossary: dynamic section-bar index, hidden nav term pages with transient UiBus reveal, and exact-match highlights including synonyms.",
     "license":  "MPL-2.0",
     "main":  "lib/index.js",

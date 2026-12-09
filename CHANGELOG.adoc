@@ -1,5 +1,10 @@
 = Changelog
 
+== 0.2.1 - 2026-12-08
+
+* **Fix:** `injectTermBreadcrumbs` inspects only breadcrumb trail items when checking for `Glossary`, so `valentus-breadcrumb-home-link` at `../` no longer suppresses the `Glossary` crumb on term pages.
+* **Fix:** raise selector specificity on `.glossary-app a.glossary-section-box` so section tiles keep `--cs-ink` contrast instead of inheriting article link accent color, and strip inline AsciiDoc bold/code/xref syntax in plain-text summaries.
+
 == 0.2.0 - 2026-12-08
 
 * **Nav tree hiding and transient reveal:** strips individual `glossary/<term>` pages from the static navigation tree and populates only active starting sections (`0–9`, `A`–`Z`, extended Latin, Greek, other scripts, symbols) under `Glossary`. Publishes `nav:route` and `nav.transient` over `@antora-supplemental/ui-bus` so `site-nav-tree` temporarily reveals only the currently visited term under its section.
