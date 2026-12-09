@@ -1,7 +1,7 @@
 {
     "name":  "@antora-supplemental/glossary",
-    "version":  "0.1.2",
-    "description":  "Antora glossary: generated alphabet index, per-letter term lists, and exact-match highlights including synonyms.",
+    "version":  "0.2.0",
+    "description":  "Antora glossary: dynamic section-bar index, hidden nav term pages with transient UiBus reveal, and exact-match highlights including synonyms.",
     "license":  "MPL-2.0",
     "main":  "lib/index.js",
     "exports":  {
@@ -10,10 +10,14 @@
                 },
     "files":  [
                   "lib",
+                  "ui",
                   "README.adoc",
                   "LICENSE",
                   "CHANGELOG.adoc"
               ],
+    "dependencies":  {
+                         "@antora-supplemental/ui-bus":  "github:antora-supplemental/antora-ui-chassis#ui-bus-v0.1.0&path:packages/ui-bus"
+                     },
     "engines":  {
                     "node":  "\u003e=18"
                 },

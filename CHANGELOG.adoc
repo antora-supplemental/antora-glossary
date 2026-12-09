@@ -1,5 +1,11 @@
 = Changelog
 
+== 0.2.0 - 2026-12-08
+
+* **Nav tree hiding and transient reveal:** strips individual `glossary/<term>` pages from the static navigation tree and populates only active starting sections (`0–9`, `A`–`Z`, extended Latin, Greek, other scripts, symbols) under `Glossary`. Publishes `nav:route` and `nav.transient` over `@antora-supplemental/ui-bus` so `site-nav-tree` temporarily reveals only the currently visited term under its section.
+* **Extension-rendered horizontal section bar and lazy in-page browsing:** renders a clickable flex-wrap strip of faint section rectangles on `glossary/`, `glossary/letters/<section>/`, and `glossary/<term>/`, loading sections and expanded term bodies on demand from `_data/sections/<slug>.json` and `_data/terms/<stem>.json` with `history.pushState` route updates and full static HTML fallback on every route.
+* **Term breadcrumbs:** injects `Glossary / <Section>` breadcrumbs on term pages during `pagesComposed` and keeps breadcrumbs synced on dynamic transitions.
+
 == 0.1.2 - 2026-10-24
 
 * Fixed: term pages were never found on Antora 3, so no index, letters, highlights or export were produced.

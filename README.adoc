@@ -1,21 +1,39 @@
 = Glossary extension
-:description: Build-time Antora glossary. Alphabet index, one page per letter, highlights for terms and synonyms.
+:description: Build-time Antora glossary with section-bar navigation, hidden term pages with transient UiBus reveal, and exact-match highlights.
 
-A term page lives under `modules/<module>/pages/glossary/<term>.adoc`.
-The extension generates `glossary.adoc` and `glossary/letters/<letter>.adoc` at build time.
-Only letters that have terms are created.
-Those letter pages are not written into the nav.
-Seat any term page, or its canonical article, under Glossary in `nav.adoc` yourself.
+Term pages live under `modules/<module>/pages/glossary/<term>.adoc`.
+The extension generates:
+
+* `glossary.adoc` (the section-bar landing page)
+* `glossary/letters/<section>.adoc` (one page per active section: `0–9`, `A`–`Z`, extended Latin, Greek, other scripts, symbols)
+* `glossary/_data/sections/<section>.json` and `glossary/_data/terms/<term>.json` for lazy in-page loading
+* `glossary.json` for cross-site term sharing
+
+== Navigation tree behavior
+
+Individual term pages are stripped from the static nav tree so large glossaries do not bloat navigation.
+Seat `xref:glossary.adoc[Glossary]` in `nav.adoc` and the extension populates only active starting sections underneath it.
+When a reader opens a term page, `antora-glossary.js` publishes `nav:route` / `nav.transient` over `@antora-supplemental/ui-bus` so `site-nav-tree` temporarily inserts that term under its parent section and removes it on leaving.
+
+== Interactive browsing and no-JS fallback
+
+The Glossary landing page, section pages, and term pages share an extension-provided shell:
+
+* Horizontal flex-wrap strip of clickable section rectangles ordered `0–9`, `A`–`Z`, extended Latin, Greek, other Unicode letters, then symbols.
+* Clicking a section loads its term list dynamically below the bar and updates the URL with `history.pushState`.
+* Clicking a term loads its definition dynamically in place (hiding the other terms) with a back link to its section.
+* Every route (`/glossary/`, `/glossary/letters/<slug>/`, `/glossary/<stem>/`) renders complete static HTML for no-JS visitors and search crawlers.
 
 == Term page
 
 [source,asciidoc]
 ----
 = entity
-:page-glossary-synonyms: organisation
-:page-glossary-canonical: philosophy/nomenclature.adoc
+:hide-page:
+:page-glossary-synonyms: ownership unit
+:page-glossary-canonical: nomenclature.adoc
 
-The thing a user creates or joins.
+An organizational or personal ownership unit.
 ----
 
 Synonyms and the term title highlight to the same place.

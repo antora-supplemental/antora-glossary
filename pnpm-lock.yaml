@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@antora-supplemental/ui-bus':
+        specifier: github:antora-supplemental/antora-ui-chassis#ui-bus-v0.1.0&path:packages/ui-bus
+        version: https://codeload.github.com/antora-supplemental/antora-ui-chassis/tar.gz/e4377eea3a2efd64e9ced403d41c55ce5ce93e07#path:packages/ui-bus
+
+packages:
+
+  '@antora-supplemental/ui-bus@https://codeload.github.com/antora-supplemental/antora-ui-chassis/tar.gz/e4377eea3a2efd64e9ced403d41c55ce5ce93e07#path:packages/ui-bus':
+    resolution: {gitHosted: true, integrity: sha512-w73STGEzG2gesXE+dM9fHH4IXj/QdDF8IyZIjdIVBbBMZIMiMVZYaiSSUQPmKroAktd3bJ1WTnYlbnvd+7GRsA==, path: packages/ui-bus, tarball: https://codeload.github.com/antora-supplemental/antora-ui-chassis/tar.gz/e4377eea3a2efd64e9ced403d41c55ce5ce93e07}
+    version: 0.1.0
+
+snapshots:
+
+  '@antora-supplemental/ui-bus@https://codeload.github.com/antora-supplemental/antora-ui-chassis/tar.gz/e4377eea3a2efd64e9ced403d41c55ce5ce93e07#path:packages/ui-bus': {}
