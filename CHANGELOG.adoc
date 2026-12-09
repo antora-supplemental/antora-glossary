@@ -1,5 +1,11 @@
 = Changelog
 
+== 0.3.0 - 2026-12-09
+
+* **Inline term expansion:** clicking a term lazily fetches `_data/terms/<stem>.json` and expands its extended details directly beneath its short description inside the section list (collapsing any previously expanded sibling term, and clicking again collapses back to the section route).
+* **Direct-link context without duplicate lead:** splits converted term bodies into Paragraph 1 (`summaryHtml`) and Paragraphs 2+ (`detailsHtml`). Direct `/glossary/<stem>/` visits keep `<h1>Glossary</h1>`, render `Glossary / <Section> / <term>` breadcrumbs, display the section header with `All <Section> terms`, show the lead and extended details together without duplicating Paragraph 1, and hydrate sibling terms asynchronously.
+* **Cross-links and visual alignment:** runs non-self glossary highlighting inside term bodies so cross-references appear inside short descriptions (rendered in muted body color with underline), overrides Valentus link accent color on section boxes, and zeroes list indentation across all hierarchy sub-levels.
+
 == 0.2.1 - 2026-12-08
 
 * **Fix:** `injectTermBreadcrumbs` inspects only breadcrumb trail items when checking for `Glossary`, so `valentus-breadcrumb-home-link` at `../` no longer suppresses the `Glossary` crumb on term pages.

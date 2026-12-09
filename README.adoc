@@ -21,10 +21,13 @@ The Glossary landing page, section pages, and term pages share an extension-prov
 
 * Horizontal flex-wrap strip of clickable section rectangles ordered `0–9`, `A`–`Z`, extended Latin, Greek, other Unicode letters, then symbols.
 * Clicking a section loads its term list dynamically below the bar and updates the URL with `history.pushState`.
-* Clicking a term loads its definition dynamically in place (hiding the other terms) with a back link to its section.
-* Every route (`/glossary/`, `/glossary/letters/<slug>/`, `/glossary/<stem>/`) renders complete static HTML for no-JS visitors and search crawlers.
+* Clicking a term lazily fetches `_data/terms/<term>.json` and expands its extended paragraphs directly beneath its short description in the section list (single-active expansion; clicking again collapses back to the section URL).
+* Every route (`/glossary/`, `/glossary/letters/<slug>/`, `/glossary/<stem>/`) renders complete static HTML in the unified Glossary shell for no-JS visitors and search crawlers.
 
 == Term page
+
+* Paragraph 1 should be a crisp, self-contained short definition sentence (used as the summary, tooltip, and `glossary.json` description).
+* Paragraphs 2+ provide extended details without repeating Paragraph 1, since inline expansion and direct term routes show Paragraph 1 immediately above Paragraphs 2+.
 
 [source,asciidoc]
 ----

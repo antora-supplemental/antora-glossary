@@ -1,8 +1,9 @@
 /**
  * Antora Glossary client runtime.
  *
- * Dynamically loads section and term views into [data-glossary-stage] via
- * lightweight per-section and per-term JSON files, updates URL routes with
+ * Dynamically loads section and extended term details into [data-glossary-stage]
+ * via lightweight per-section and per-term JSON files, expands term details
+ * directly underneath their short descriptions, updates URL routes with
  * history.pushState, and coordinates transient nav-tree nodes over UiBus.
  */
 ;(function (global) {
@@ -76,6 +77,33 @@
     }
   }
 
+  function absolutizeFragment (rootEl, baseAbs) {
+    if (!rootEl || !rootEl.querySelectorAll) return
+    ;['href', 'src'].forEach(function (attr) {
+      rootEl.querySelectorAll('[' + attr + ']').forEach(function (el) {
+        var raw = el.getAttribute(attr)
+        if (
+          !raw ||
+          raw.charAt(0) === '#' ||
+          raw.charAt(0) === '?' ||
+          raw.indexOf('mailto:') === 0 ||
+          raw.indexOf('javascript:') === 0 ||
+          raw.indexOf('data:') === 0
+        ) {
+          return
+        }
+        try {
+          var resolved = new URL(raw, baseAbs)
+          if (resolved.origin === global.location.origin) {
+            el.setAttribute(attr, resolved.pathname + resolved.search + resolved.hash)
+          } else {
+            el.setAttribute(attr, resolved.href)
+          }
+        } catch (e) { /* leave as-is */ }
+      })
+    })
+  }
+
   function freezeApp (app) {
     if (!app) return
     if (app.getAttribute('data-glossary-frozen') === '1') return
@@ -95,7 +123,7 @@
     app.setAttribute('data-glossary-base', toPathOnly(baseAbs))
     app.setAttribute('data-glossary-data-base', toPathOnly(dataBaseAbs))
 
-    app.querySelectorAll('a.glossary-section-box').forEach(function (a) {
+    app.querySelectorAll('a.glossary-section-box, a.glossary-all-section-link').forEach(function (a) {
       var href = a.getAttribute('href')
       var dataHref = a.getAttribute('data-glossary-data')
       if (href) a.setAttribute('href', toPathOnly(resolveUrl(href, originUrl)))
@@ -110,25 +138,11 @@
       if (termData) a.setAttribute('data-glossary-term-data', toPathOnly(resolveUrl(termData, originUrl)))
     })
 
-    app.setAttribute('data-glossary-frozen', '1')
-  }
+    // Preserve static summary/details links as site-relative paths before URL pushes happen.
+    var stage = app.querySelector('[data-glossary-stage]')
+    if (stage) absolutizeFragment(stage, originUrl)
 
-  function absolutizeFragment (rootEl, baseAbs) {
-    if (!rootEl || !rootEl.querySelectorAll) return
-    ;['href', 'src'].forEach(function (attr) {
-      rootEl.querySelectorAll('[' + attr + ']').forEach(function (el) {
-        var raw = el.getAttribute(attr)
-        if (!raw || raw.charAt(0) === '#' || raw.indexOf('mailto:') === 0 || raw.indexOf('javascript:') === 0) return
-        try {
-          var resolved = new URL(raw, baseAbs)
-          if (resolved.origin === global.location.origin) {
-            el.setAttribute(attr, resolved.pathname + resolved.search + resolved.hash)
-          } else {
-            el.setAttribute(attr, resolved.href)
-          }
-        } catch (e) { /* leave as-is */ }
-      })
-    })
+    app.setAttribute('data-glossary-frozen', '1')
   }
 
   function setPageTitle (pageTitle) {
@@ -160,7 +174,6 @@
     var basePath = normalizePath(app._glossaryBaseAbs)
     var children = [].slice.call(list.children || [])
 
-    // Find the earliest trail crumb for Glossary (by href or current text).
     var cutIdx = -1
     for (var i = 0; i < children.length; i++) {
       var li = children[i]
@@ -246,18 +259,6 @@
     }
   }
 
-  function scrollArticleToTop () {
-    var host =
-      document.querySelector('main.article .content') ||
-      document.querySelector('main.article') ||
-      document.querySelector('article.doc')
-    if (host) host.scrollTop = 0
-    if (typeof global.scrollTo === 'function') global.scrollTo(0, 0)
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
-    if (document.documentElement) document.documentElement.scrollTop = 0
-    if (document.body) document.body.scrollTop = 0
-  }
-
   function updateSectionBar (app, { activeSlug = '', parentSlug = '' } = {}) {
     app.querySelectorAll('a.glossary-section-box').forEach(function (box) {
       var slug = box.getAttribute('data-glossary-section') || ''
@@ -315,36 +316,48 @@
       })
   }
 
-  function renderSectionStage (app, data) {
+  function renderTermItemHtml (app, t) {
     var dirAbs = app._glossaryDirAbs
+    var targetAbs = resolveUrl(t.href, dirAbs)
+    var targetHref = toPathOnly(targetAbs)
+    var hasDetails = Boolean(t.hasDetails)
+    var termAttrs = ''
+    if (!t.canonical && t.dataFile) {
+      var termDataAbs = resolveUrl(t.dataFile, dirAbs)
+      termAttrs =
+        ' data-glossary-term="' + escapeHtml(t.stem) + '"' +
+        ' data-glossary-term-data="' + escapeHtml(toPathOnly(termDataAbs)) + '"' +
+        ' data-glossary-has-details="' + (hasDetails ? 'true' : 'false') + '"' +
+        ' data-soft-nav="false"' +
+        ' aria-expanded="false"'
+    }
+    var extra = t.synonyms && t.synonyms.length
+      ? ' <span class="glossary-term-synonyms">(' + escapeHtml(t.synonyms.join(', ')) + ')</span>'
+      : ''
+    var summaryInner = t.summaryHtml ? t.summaryHtml : escapeHtml(t.definition || '')
+    var def = summaryInner
+      ? '<p class="glossary-term-summary">' + summaryInner + '</p>'
+      : ''
+    var detailsSlot = !t.canonical
+      ? '<div class="glossary-term-details" data-glossary-term-details="' + escapeHtml(t.stem) + '" hidden></div>'
+      : ''
+    return (
+      '<li class="glossary-term-item" data-glossary-term-item="' + escapeHtml(t.stem) + '">' +
+      '<div class="glossary-term-heading">' +
+      '<a class="glossary-term-link" href="' + escapeHtml(targetHref) + '"' + termAttrs + '>' +
+      escapeHtml(t.title) +
+      '</a>' +
+      extra +
+      '</div>' +
+      def +
+      detailsSlot +
+      '</li>'
+    )
+  }
+
+  function renderSectionStage (app, data) {
     var items = (data.terms || []).map(function (t) {
-      var targetAbs = resolveUrl(t.href, dirAbs)
-      var targetHref = toPathOnly(targetAbs)
-      var termAttrs = ''
-      if (!t.canonical && t.dataFile) {
-        var termDataAbs = resolveUrl(t.dataFile, dirAbs)
-        termAttrs =
-          ' data-glossary-term="' + escapeHtml(t.stem) + '"' +
-          ' data-glossary-term-data="' + escapeHtml(toPathOnly(termDataAbs)) + '"' +
-          ' data-soft-nav="false"'
-      }
-      var extra = t.synonyms && t.synonyms.length
-        ? ' <span class="glossary-term-synonyms">(' + escapeHtml(t.synonyms.join(', ')) + ')</span>'
-        : ''
-      var def = t.definition
-        ? '<p class="glossary-term-summary">' + escapeHtml(t.definition) + '</p>'
-        : ''
-      return (
-        '<li class="glossary-term-item">' +
-        '<div class="glossary-term-heading">' +
-        '<a class="glossary-term-link" href="' + escapeHtml(targetHref) + '"' + termAttrs + '>' +
-        escapeHtml(t.title) +
-        '</a>' +
-        extra +
-        '</div>' +
-        def +
-        '</li>'
-      )
+      return renderTermItemHtml(app, t)
     }).join('')
 
     return (
@@ -355,25 +368,66 @@
     )
   }
 
-  function renderTermStage (app, data, termAbs) {
-    var dirAbs = app._glossaryDirAbs
-    var secHref = toPathOnly(resolveUrl(data.section.href, dirAbs))
-    var secDataHref = toPathOnly(resolveUrl(data.section.dataFile, dirAbs))
-    return (
-      '<div class="glossary-term-view" data-glossary-term-view="' + escapeHtml(data.stem) + '">' +
-      '<p class="glossary-term-back">' +
-      '<a class="glossary-back-link"' +
-      ' href="' + escapeHtml(secHref) + '"' +
-      ' data-glossary-section="' + escapeHtml(data.section.slug) + '"' +
-      ' data-glossary-label="' + escapeHtml(data.section.label) + '"' +
-      ' data-glossary-data="' + escapeHtml(secDataHref) + '"' +
-      ' data-soft-nav="false">' +
-      '&larr; Back to <span class="glossary-back-label">' + escapeHtml(data.section.label) + '</span>' +
-      '</a>' +
-      '</p>' +
-      '<div class="glossary-term-body" data-glossary-term-body>' + (data.html || '') + '</div>' +
-      '</div>'
-    )
+  function buildTermItemNode (app, t) {
+    var wrap = document.createElement('div')
+    wrap.innerHTML = '<ul>' + renderTermItemHtml(app, t) + '</ul>'
+    var ul = wrap.firstElementChild
+    var li = ul ? ul.firstElementChild : null
+    if (li) absolutizeFragment(li, app._glossaryDirAbs)
+    return li
+  }
+
+  function findTermItem (stage, stem) {
+    if (!stage) return null
+    var items = stage.querySelectorAll('[data-glossary-term-item]')
+    for (var i = 0; i < items.length; i++) {
+      if ((items[i].getAttribute('data-glossary-term-item') || '') === stem) return items[i]
+    }
+    return null
+  }
+
+  function collapseAllTerms (stage, exceptStem) {
+    if (!stage) return
+    stage.querySelectorAll('.glossary-term-item.is-expanded').forEach(function (item) {
+      var stem = item.getAttribute('data-glossary-term-item') || ''
+      if (exceptStem && stem === exceptStem) return
+      item.classList.remove('is-expanded')
+      var link = item.querySelector('a.glossary-term-link')
+      if (link) link.setAttribute('aria-expanded', 'false')
+      var details = item.querySelector('[data-glossary-term-details]')
+      if (details) {
+        details.innerHTML = ''
+        details.hidden = true
+        if (typeof details.setAttribute === 'function') details.setAttribute('hidden', '')
+      }
+    })
+  }
+
+  function expandTermInStage (app, stage, data) {
+    if (!stage) return null
+    var item = findTermItem(stage, data.stem)
+    if (!item) return null
+    collapseAllTerms(stage, data.stem)
+
+    var detailsHtml = data.detailsHtml != null ? data.detailsHtml : ''
+    var detailsEl = item.querySelector('[data-glossary-term-details]')
+    if (detailsEl) {
+      if (detailsHtml.trim()) {
+        detailsEl.innerHTML = detailsHtml
+        absolutizeFragment(detailsEl, app._glossaryDirAbs)
+        detailsEl.hidden = false
+        if (typeof detailsEl.removeAttribute === 'function') detailsEl.removeAttribute('hidden')
+      } else {
+        detailsEl.innerHTML = ''
+        detailsEl.hidden = true
+        if (typeof detailsEl.setAttribute === 'function') detailsEl.setAttribute('hidden', '')
+      }
+    }
+
+    var link = item.querySelector('a.glossary-term-link')
+    if (link) link.setAttribute('aria-expanded', 'true')
+    item.classList.add('is-expanded')
+    return item
   }
 
   function openIndex (app, { push = true } = {}) {
@@ -413,6 +467,27 @@
     return null
   }
 
+  function applySectionState (app, data, secAbs, { push = true } = {}) {
+    updateSectionBar(app, { activeSlug: data.slug })
+    app.setAttribute('data-glossary-mode', 'section')
+    app.setAttribute('data-glossary-section-slug', data.slug)
+    app.setAttribute('data-glossary-section-label', data.label)
+    app.setAttribute('data-glossary-section-url', toPathOnly(secAbs))
+    app.setAttribute('data-glossary-term-stem', '')
+    app.setAttribute('data-glossary-term-title', '')
+    app.setAttribute('data-glossary-term-url', '')
+
+    var titleText = app.getAttribute('data-glossary-title') || 'Glossary'
+    setArticleHeading(titleText)
+    var nextTitle = setPageTitle(data.label)
+    syncBreadcrumbs(app, 'section', { sectionLabel: data.label, sectionUrl: secAbs })
+    rebuildPageToc()
+    if (push && global.history && typeof global.history.pushState === 'function') {
+      global.history.pushState({ glossary: true, mode: 'section', slug: data.slug }, '', toPathOnly(secAbs))
+    }
+    publishRoute({ url: secAbs, title: nextTitle, transientNode: null })
+  }
+
   function openSection (app, slug, { push = true, dataUrl = '', sectionUrl = '' } = {}) {
     freezeApp(app)
     var box = findSectionBox(app, slug)
@@ -437,25 +512,9 @@
         if (stage) {
           stage.removeAttribute('data-glossary-loading')
           stage.innerHTML = renderSectionStage(app, data)
+          absolutizeFragment(stage, dirAbs)
         }
-        updateSectionBar(app, { activeSlug: data.slug })
-        app.setAttribute('data-glossary-mode', 'section')
-        app.setAttribute('data-glossary-section-slug', data.slug)
-        app.setAttribute('data-glossary-section-label', data.label)
-        app.setAttribute('data-glossary-section-url', toPathOnly(secAbs))
-        app.setAttribute('data-glossary-term-stem', '')
-        app.setAttribute('data-glossary-term-title', '')
-        app.setAttribute('data-glossary-term-url', '')
-
-        var titleText = app.getAttribute('data-glossary-title') || 'Glossary'
-        setArticleHeading(titleText)
-        var nextTitle = setPageTitle(data.label)
-        syncBreadcrumbs(app, 'section', { sectionLabel: data.label, sectionUrl: secAbs })
-        rebuildPageToc()
-        if (push && global.history && typeof global.history.pushState === 'function') {
-          global.history.pushState({ glossary: true, mode: 'section', slug: data.slug }, '', toPathOnly(secAbs))
-        }
-        publishRoute({ url: secAbs, title: nextTitle, transientNode: null })
+        applySectionState(app, data, secAbs, { push: push })
         return data
       })
       .catch(function () {
@@ -467,13 +526,98 @@
       })
   }
 
-  function openTerm (app, dataUrl, termUrl, { push = true } = {}) {
+  function hydrateSingleSection (app, secSlug, activeStem) {
+    var stage = app.querySelector('[data-glossary-stage]')
+    if (!stage) return Promise.resolve(null)
+    var secView = stage.querySelector('.glossary-section-view--single')
+    if (!secView) return Promise.resolve(null)
+
+    var box = findSectionBox(app, secSlug)
+    var secDataAbs = box && box.getAttribute('data-glossary-data')
+      ? resolveUrl(box.getAttribute('data-glossary-data'), global.location.href)
+      : resolveUrl('_data/sections/' + encodeURIComponent(secSlug) + '.json', app._glossaryDirAbs)
+    var seq = requestSeq
+
+    return fetchJson(sectionCache, secDataAbs)
+      .then(function (secData) {
+        if (seq !== requestSeq) return null
+        var liveView = stage.querySelector('.glossary-section-view--single')
+        if (!liveView) return secData
+        var ul = liveView.querySelector('ul.glossary-term-list')
+        var activeItem = findTermItem(stage, activeStem)
+        if (ul && activeItem && typeof ul.insertBefore === 'function' && typeof document.createElement === 'function') {
+          var terms = secData.terms || []
+          var activeIdx = -1
+          for (var i = 0; i < terms.length; i++) {
+            if (terms[i].stem === activeStem) {
+              activeIdx = i
+              break
+            }
+          }
+          if (activeIdx >= 0) {
+            for (var j = 0; j < activeIdx; j++) {
+              var beforeNode = buildTermItemNode(app, terms[j])
+              if (beforeNode) ul.insertBefore(beforeNode, activeItem)
+            }
+            for (var k = activeIdx + 1; k < terms.length; k++) {
+              var afterNode = buildTermItemNode(app, terms[k])
+              if (afterNode) ul.appendChild(afterNode)
+            }
+          }
+        }
+        liveView.classList.remove('glossary-section-view--single')
+        var allLink = liveView.querySelector('.glossary-all-section-link')
+        if (allLink && allLink.parentNode) allLink.parentNode.removeChild(allLink)
+        var header = liveView.querySelector('.glossary-section-header')
+        if (header) header.classList.remove('glossary-section-header')
+        return secData
+      })
+      .catch(function () {
+        return null
+      })
+  }
+
+  function collapseExpandedTermToSection (app) {
+    var stage = app.querySelector('[data-glossary-stage]')
+    var secSlug = app.getAttribute('data-glossary-section-slug') || ''
+    var secLabel = app.getAttribute('data-glossary-section-label') || ''
+    var secUrl = app.getAttribute('data-glossary-section-url') || ''
+    if (!stage || !secSlug || !secUrl) return Promise.resolve(null)
+
+    var secView = stage.querySelector('[data-glossary-section-view]')
+    if (secView && secView.classList.contains('glossary-section-view--single')) {
+      return openSection(app, secSlug, { push: true, sectionUrl: secUrl })
+    }
+
+    collapseAllTerms(stage, null)
+    var secAbs = resolveUrl(secUrl, global.location.href)
+    applySectionState(app, { slug: secSlug, label: secLabel }, secAbs, { push: true })
+    return Promise.resolve({ slug: secSlug, label: secLabel })
+  }
+
+  function openTerm (app, dataUrl, termUrl, { push = true, toggle = false } = {}) {
     freezeApp(app)
     var dirAbs = app._glossaryDirAbs
     var dataAbs = resolveUrl(dataUrl, global.location.href)
     var fallbackTermAbs = termUrl ? resolveUrl(termUrl, global.location.href) : ''
-    var seq = ++requestSeq
     var stage = app.querySelector('[data-glossary-stage]')
+
+    if (toggle && fallbackTermAbs) {
+      var targetPath = normalizePath(fallbackTermAbs)
+      var currentMode = app.getAttribute('data-glossary-mode')
+      var currentTermPath = normalizePath(app.getAttribute('data-glossary-term-url') || '')
+      var curView = stage ? stage.querySelector('[data-glossary-section-view]') : null
+      if (
+        currentMode === 'term' &&
+        currentTermPath === targetPath &&
+        curView &&
+        !curView.classList.contains('glossary-section-view--single')
+      ) {
+        return collapseExpandedTermToSection(app)
+      }
+    }
+
+    var seq = ++requestSeq
     if (stage) stage.setAttribute('data-glossary-loading', 'true')
 
     return fetchJson(termCache, dataAbs)
@@ -481,44 +625,69 @@
         if (seq !== requestSeq) return null
         var termAbs = resolveUrl(data.href, dirAbs) || fallbackTermAbs
         var secAbs = resolveUrl(data.section.href, dirAbs)
-        if (stage) {
-          stage.removeAttribute('data-glossary-loading')
-          stage.innerHTML = renderTermStage(app, data, termAbs)
-          var bodyEl = stage.querySelector('[data-glossary-term-body]')
-          absolutizeFragment(bodyEl, termAbs)
-        }
-        updateSectionBar(app, { parentSlug: data.section.slug })
-        app.setAttribute('data-glossary-mode', 'term')
-        app.setAttribute('data-glossary-section-slug', data.section.slug)
-        app.setAttribute('data-glossary-section-label', data.section.label)
-        app.setAttribute('data-glossary-section-url', toPathOnly(secAbs))
-        app.setAttribute('data-glossary-term-stem', data.stem)
-        app.setAttribute('data-glossary-term-title', data.title)
-        app.setAttribute('data-glossary-term-url', toPathOnly(termAbs))
+        var secDataAbs = resolveUrl(data.section.dataFile, dirAbs)
+        var currentSecView = stage ? stage.querySelector('[data-glossary-section-view]') : null
+        var sameFullSection = Boolean(
+          currentSecView &&
+          (currentSecView.getAttribute('data-glossary-section-view') || '') === data.section.slug &&
+          !currentSecView.classList.contains('glossary-section-view--single') &&
+          findTermItem(stage, data.stem)
+        )
 
-        setArticleHeading(data.title)
-        var nextTitle = setPageTitle(data.title)
-        syncBreadcrumbs(app, 'term', {
-          sectionLabel: data.section.label,
-          sectionUrl: secAbs,
-          termTitle: data.title,
+        var sectionReady = sameFullSection
+          ? Promise.resolve(null)
+          : fetchJson(sectionCache, secDataAbs).then(function (secData) {
+            if (seq !== requestSeq) return null
+            if (stage) {
+              stage.innerHTML = renderSectionStage(app, secData)
+              absolutizeFragment(stage, dirAbs)
+            }
+            return secData
+          })
+
+        return sectionReady.then(function () {
+          if (seq !== requestSeq) return null
+          var expandedEl = null
+          if (stage) {
+            stage.removeAttribute('data-glossary-loading')
+            expandedEl = expandTermInStage(app, stage, data)
+          }
+          updateSectionBar(app, { parentSlug: data.section.slug })
+          app.setAttribute('data-glossary-mode', 'term')
+          app.setAttribute('data-glossary-section-slug', data.section.slug)
+          app.setAttribute('data-glossary-section-label', data.section.label)
+          app.setAttribute('data-glossary-section-url', toPathOnly(secAbs))
+          app.setAttribute('data-glossary-term-stem', data.stem)
+          app.setAttribute('data-glossary-term-title', data.title)
+          app.setAttribute('data-glossary-term-url', toPathOnly(termAbs))
+
+          var titleText = app.getAttribute('data-glossary-title') || 'Glossary'
+          setArticleHeading(titleText)
+          var nextTitle = setPageTitle(data.title)
+          syncBreadcrumbs(app, 'term', {
+            sectionLabel: data.section.label,
+            sectionUrl: secAbs,
+            termTitle: data.title,
+          })
+          rebuildPageToc()
+          if (!sameFullSection && expandedEl && typeof expandedEl.scrollIntoView === 'function') {
+            try { expandedEl.scrollIntoView({ block: 'nearest' }) } catch (e) { /* ignore */ }
+          }
+          if (push && global.history && typeof global.history.pushState === 'function') {
+            global.history.pushState(
+              { glossary: true, mode: 'term', stem: data.stem, slug: data.section.slug },
+              '',
+              toPathOnly(termAbs)
+            )
+          }
+          var transientNode = {
+            parentUrl: toPathOnly(secAbs),
+            url: toPathOnly(termAbs),
+            label: data.title,
+          }
+          publishRoute({ url: termAbs, title: nextTitle, transientNode: transientNode })
+          return data
         })
-        rebuildPageToc()
-        scrollArticleToTop()
-        if (push && global.history && typeof global.history.pushState === 'function') {
-          global.history.pushState(
-            { glossary: true, mode: 'term', stem: data.stem, slug: data.section.slug },
-            '',
-            toPathOnly(termAbs)
-          )
-        }
-        var transientNode = {
-          parentUrl: toPathOnly(secAbs),
-          url: toPathOnly(termAbs),
-          label: data.title,
-        }
-        publishRoute({ url: termAbs, title: nextTitle, transientNode: transientNode })
-        return data
       })
       .catch(function () {
         if (stage) stage.removeAttribute('data-glossary-loading')
@@ -577,7 +746,7 @@
 
     mc.registerTool({
       name: 'open_glossary_term',
-      description: 'Expand and display a glossary term in place by term stem.',
+      description: 'Expand and display a glossary term inline under its short description by term stem.',
       inputSchema: {
         type: 'object',
         required: ['stem'],
@@ -589,7 +758,7 @@
         freezeApp(live)
         var stem = String(args.stem)
         var dataUrl = resolveUrl('_data/terms/' + encodeURIComponent(stem) + '.json', live._glossaryDirAbs)
-        return openTerm(live, dataUrl, '', { push: true }).then(function (data) {
+        return openTerm(live, dataUrl, '', { push: true, toggle: false }).then(function (data) {
           return JSON.stringify({
             ok: Boolean(data),
             stem: data ? data.stem : '',
@@ -610,7 +779,9 @@
     registerWebMcp(app)
     var mode = app.getAttribute('data-glossary-mode') || 'index'
     if (mode === 'term') {
+      var secSlug = app.getAttribute('data-glossary-section-slug') || ''
       var secUrl = app.getAttribute('data-glossary-section-url')
+      var termStem = app.getAttribute('data-glossary-term-stem') || ''
       var termUrl = app.getAttribute('data-glossary-term-url') || toPathOnly(global.location.href)
       var termTitle = app.getAttribute('data-glossary-term-title') || ''
       if (secUrl && termUrl && termTitle) {
@@ -624,9 +795,35 @@
           },
         })
       }
+      if (secSlug && termStem) {
+        hydrateSingleSection(app, secSlug, termStem)
+      }
     } else {
       clearTransientState()
     }
+  }
+
+  function matchLocalTermStem (app, href) {
+    if (!app || !href) return ''
+    var destAbs = resolveUrl(href, global.location.href)
+    try {
+      var u = new URL(destAbs)
+      if (u.origin !== global.location.origin) return ''
+    } catch (e) {
+      return ''
+    }
+    var destPath = normalizePath(destAbs)
+    var dirPath = normalizePath(app._glossaryDirAbs)
+    if (
+      destPath.indexOf(dirPath) === 0 &&
+      destPath.length > dirPath.length &&
+      destPath.indexOf(dirPath + 'letters/') !== 0 &&
+      destPath.indexOf(dirPath + '_data/') !== 0
+    ) {
+      var rest = destPath.slice(dirPath.length).replace(/\/+$/, '').replace(/\.html$/i, '')
+      if (rest && rest.indexOf('/') < 0) return rest
+    }
+    return ''
   }
 
   function handlePopstateClaim (claim) {
@@ -635,7 +832,6 @@
     freezeApp(app)
     var destPath = normalizePath(claim.url)
     var basePath = normalizePath(app._glossaryBaseAbs)
-    var dirPath = normalizePath(app._glossaryDirAbs)
 
     if (destPath === basePath) {
       claim.handled = true
@@ -657,18 +853,11 @@
       }
     }
 
-    if (
-      destPath.indexOf(dirPath) === 0 &&
-      destPath.length > dirPath.length &&
-      destPath.indexOf(dirPath + 'letters/') !== 0 &&
-      destPath.indexOf(dirPath + '_data/') !== 0
-    ) {
-      var rest = destPath.slice(dirPath.length).replace(/\/+$/, '').replace(/\.html$/i, '')
-      if (rest && rest.indexOf('/') < 0) {
-        claim.handled = true
-        var dataUrl = resolveUrl('_data/terms/' + encodeURIComponent(rest) + '.json', app._glossaryDirAbs)
-        openTerm(app, dataUrl, claim.url, { push: false })
-      }
+    var termStem = matchLocalTermStem(app, claim.url)
+    if (termStem) {
+      claim.handled = true
+      var dataUrl = resolveUrl('_data/terms/' + encodeURIComponent(termStem) + '.json', app._glossaryDirAbs)
+      openTerm(app, dataUrl, claim.url, { push: false, toggle: false })
     }
   }
 
@@ -686,6 +875,7 @@
     if (!ev || !ev.target || !ev.target.closest || hasModifier(ev)) return
     var app = currentApp()
     if (!app || !app.contains(ev.target)) return
+    freezeApp(app)
 
     var secLink = ev.target.closest('a[data-glossary-section]')
     if (secLink && app.contains(secLink)) {
@@ -703,7 +893,19 @@
       var termData = termLink.getAttribute('data-glossary-term-data')
       if (!termData) return
       ev.preventDefault()
-      openTerm(app, termData, termLink.getAttribute('href') || '', { push: true })
+      openTerm(app, termData, termLink.getAttribute('href') || '', { push: true, toggle: true })
+      return
+    }
+
+    var crossLink = ev.target.closest('a[href]')
+    if (crossLink && app.contains(crossLink)) {
+      var href = crossLink.getAttribute('href') || ''
+      var stem = matchLocalTermStem(app, href)
+      if (stem) {
+        ev.preventDefault()
+        var dataUrl = resolveUrl('_data/terms/' + encodeURIComponent(stem) + '.json', app._glossaryDirAbs)
+        openTerm(app, dataUrl, resolveUrl(href, global.location.href), { push: true, toggle: false })
+      }
     }
   }
 
