@@ -1,5 +1,7 @@
 = Changelog
 
+See also: https://docs.antora-supplemental.org/home/changelog/[Antora Supplemental Combined Changelog^].
+
 == 0.3.0 - 2026-12-09
 
 * **Inline term expansion:** clicking a term lazily fetches `_data/terms/<stem>.json` and expands its extended details directly beneath its short description inside the section list (collapsing any previously expanded sibling term, and clicking again collapses back to the section route).
